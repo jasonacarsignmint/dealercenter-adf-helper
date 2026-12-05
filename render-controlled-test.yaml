@@ -1,5 +1,4 @@
-# Review-only Blueprint: adopt the existing free preview, not the production service.
-# Render resolves these values inside the same workspace. No credential values in Git.
+# Restored dry-run configuration after the supervised test. No production SFTP credentials are referenced.
 services:
   - type: web
     name: csm-2-inquiry-preview
@@ -13,36 +12,6 @@ services:
     startCommand: node staging-entry.js
     healthCheckPath: /
     envVars:
-      - key: SFTP_HOST
-        fromService:
-          name: dealercenter-adf-helper
-          type: web
-          envVarKey: SFTP_HOST
-      - key: SFTP_USERNAME
-        fromService:
-          name: dealercenter-adf-helper
-          type: web
-          envVarKey: SFTP_USERNAME
-      - key: SFTP_PASSWORD
-        fromService:
-          name: dealercenter-adf-helper
-          type: web
-          envVarKey: SFTP_PASSWORD
-      - key: DC_VENDOR_ID
-        fromService:
-          name: dealercenter-adf-helper
-          type: web
-          envVarKey: DC_VENDOR_ID
-      - key: SFTP_PORT
-        fromService:
-          name: dealercenter-adf-helper
-          type: web
-          envVarKey: SFTP_PORT
-      - key: SFTP_DIR
-        fromService:
-          name: dealercenter-adf-helper
-          type: web
-          envVarKey: SFTP_DIR
       - key: CSM_TEST_DELIVERY_ENABLED
         value: "false"
       - key: CSM_INQUIRY_LIVE_ENABLED
