@@ -4,6 +4,7 @@
 // or environment credentials. This service cannot create a DealerCenter lead.
 const express = require("express");
 const { registerVehicleInquiry } = require("./vehicle-inquiry");
+const {registerControlledTest,sftpSettings,uploadTestLead} = require("./controlled-test-delivery");
 const app = express();
 app.disable("x-powered-by");
 app.use(express.json({ limit: "12kb" }));
@@ -21,6 +22,15 @@ app.use("/vehicle-inquiry", (req, res, next) => {
   }
   next();
 });
+// A dry-run receipt contains no contact details or XML.
+app.use("/vehicle-inquiry",(req,res,next)=>{
+  const id=(req.body?.data||req.body||{}).submissionId;
+  res.once("finish",()=>{
+    if(res.statusCode===200 && typeof id==="string" && /^[A-Za-z0-9_-]{8,100}$/.test(id))
+      console.log("CSM dry-run receipt accepted: "+id);
+  });
+  next();
+});
 // A nonsecret test marker is sufficient for the isolated preview: it can
 // validate synthetic input but has no delivery credentials or upload function.
 // Production must use a distinct random, private server-side token.
@@ -29,5 +39,14 @@ registerVehicleInquiry(app, {
   vendorId: "123456",
   liveEnabled: false
 });
+// Separately authorized single-sample test; ordinary forwarding remains dry-run.
+const settings = sftpSettings(process.env);
+registerControlledTest(app,{
+  enabled:process.env.CSM_TEST_DELIVERY_ENABLED==="true",
+  token:process.env.CSM_TEST_TOKEN,
+  expectedDigest:process.env.CSM_TEST_EXPECTED_DIGEST,
+  vendorId:process.env.DC_VENDOR_ID,
+  sftpReady:!!settings
+},(xml,filename)=>uploadTestLead(xml,filename,settings));
 app.use((err, _req, res, _next) => res.status(400).json({ ok: false, error: "Invalid preview request" }));
 app.listen(Number(process.env.PORT || 3000), () => console.log("CSM inquiry dry-run preview ready"));
