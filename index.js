@@ -310,6 +310,34 @@ app.post("/dealercenter-adf", async (req, res) => {
   }
 });
 
+
+// CSM 2.0 vehicle inquiry route. The existing credit-app handler above is unchanged.
+// The new route is disabled until a server-only token is configured; even then
+// it validates in dry-run mode unless CSM_INQUIRY_LIVE_ENABLED is explicitly true.
+const { registerVehicleInquiry } = require("./vehicle-inquiry");
+registerVehicleInquiry(app, {
+  token: process.env.CSM_INQUIRY_TOKEN,
+  vendorId: process.env.DC_VENDOR_ID,
+  liveEnabled: process.env.CSM_INQUIRY_LIVE_ENABLED === "true",
+  upload: async (xml, filename) => {
+    if (!SFTP_HOST || !SFTP_USERNAME || !SFTP_PASSWORD || !SFTP_DIR) {
+      throw new Error("SFTP configuration missing");
+    }
+    const client = new SftpClient();
+    const base = SFTP_DIR.replace(/\/+$/, "");
+    const path = base + "/" + filename;
+    const temporary = path + ".part";
+    try {
+      await client.connect({ host: SFTP_HOST, port: SFTP_PORT, username: SFTP_USERNAME, password: SFTP_PASSWORD });
+      await client.put(Buffer.from(xml, "utf8"), temporary);
+      await client.rename(temporary, path);
+    } finally {
+      // An uploaded file may already have been consumed. Do not retry on disconnect.
+      try { await client.end(); } catch (_) {}
+    }
+  }
+});
+
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`DealerCenter ADF helper listening on port ${PORT}`);
